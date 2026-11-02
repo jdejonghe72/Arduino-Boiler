@@ -121,6 +121,22 @@ static void start_in_cooldown() {
   CHECK(boilerOn && !alarmActive, "Forcer l'arret acquitte, puis START OK");
 }
 
+// STOP de l'écran : toujours 10 min de cooldown (pompe + ventilateur), jamais IDLE direct
+static void stop_cooldown() {
+  g_flue = 150.0f;
+  nx("START"); run(5UL * 60000UL, 2);
+  mark(); nx("STOP");
+  CHECK(stopCooldownActive && statePump && g_fanPwm > 0 && !logHas("Cooldown termine"), "STOP ecran -> cooldown, pompe + ventilateur ON");
+  run(9UL * 60000UL, 2);
+  CHECK(stopCooldownActive && statePump, "toujours en cooldown a 9 min");
+  run(61000UL, 2);
+  CHECK(!stopCooldownActive && !statePump && g_fanPwm == 0, "IDLE apres 10 min");
+  usb("MODE AUTO"); runUntil(6, 33);
+  CHECK(boilerOn, "AUTO demarre dans la plage");
+  nx("STOP"); // sans MODE_MANUAL avant : l'Arduino repasse lui-même en MANUAL puis STOP
+  CHECK(controlMode == MODE_MANUAL && stopCooldownActive && statePump && g_fanPwm > 0, "STOP ecran en AUTO -> MANUAL + cooldown");
+}
+
 static void nextion_start_in_auto() {
   usb("MODE AUTO"); g_rtcBaseSec = 12L * 3600; // hors plage
   run(2000); mark(); nx("START"); run(1500);
@@ -250,7 +266,7 @@ static void commandes() {
 struct Scenario { const char* name; void (*fn)(); };
 static const Scenario kScenarios[] = {
   {"forcecooldown_auto", forcecooldown_auto}, {"start_in_cooldown", start_in_cooldown},
-  {"nextion_start_in_auto", nextion_start_in_auto}, {"thermocouple", thermocouple}, {"nodep", nodep},
+  {"stop_cooldown", stop_cooldown}, {"nextion_start_in_auto", nextion_start_in_auto}, {"thermocouple", thermocouple}, {"nodep", nodep},
   {"nofire", nofire}, {"params", params}, {"failsafe", failsafe}, {"manual_candle", manual_candle},
   {"nextion_ready", nextion_ready}, {"misc", misc}, {"commandes", commandes},
 };

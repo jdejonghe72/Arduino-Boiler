@@ -62,7 +62,9 @@ class Port {
   void begin(long) {}
   explicit operator bool() const { return true; }
   int available() { return (int)rx.size(); }
-  int read() { if (rx.empty()) return -1; int c = rx.front(); rx.pop_front(); return c; }
+  // Sur la carte, millis() peut avancer entre le début de loop() et le traitement d'une
+  // commande reçue : le banc prend le pire cas, +1 ms à chaque fin de ligne lue.
+  int read() { if (rx.empty()) return -1; int c = rx.front(); rx.pop_front(); if (c == '\n') g_ms++; return c; }
   void drain() { unsigned long d = g_ms - fifoMs; fifoMs = g_ms; fifo -= (int)d; if (fifo < 0) fifo = 0; } // ~1 octet/ms à 9600 bauds
   int availableForWrite() { drain(); return 63 - fifo; }
   size_t write(uint8_t b) {

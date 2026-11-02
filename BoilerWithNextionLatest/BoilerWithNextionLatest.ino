@@ -56,6 +56,10 @@
 // + Sketch découpé en onglets (voir ORGANISATION ci-dessous) + config.h pour les réglages.
 // + Commandes série et Nextion sans String (tampons char, mots-clés en flash).
 // + Banc de simulation tests/ + compilation GitHub Actions à chaque push.
+//
+// PATCH 2026-11-02:
+// + STOP / Forcer Cooldown / MODE OFF passaient souvent en IDLE sans cooldown (et c1 était
+//   coupée aussitôt) : loop() lit maintenant millis() APRÈS les commandes série/Nextion.
 // ============================================================================
 
 #include <Arduino.h>
@@ -430,13 +434,17 @@ void setup() {
 }
 
 void loop() {
-  unsigned long now = millis();
 #if DEBUG_RTCSTATS
   rtcStatsOnLoop();
 #endif
 
+  // Commandes d'abord : elles horodatent avec millis() (STOP, k1, c1...). Lu avant elles,
+  // `now` pouvait être plus ancien que stopStartMs : now - stopStartMs < 0 devenait énorme
+  // en non signé et le cooldown se terminait aussitôt (STOP => IDLE immédiat).
   serviceSerial();
   serviceNextion();
+
+  unsigned long now = millis();
 
   // Mise à jour RTC (throttled) - UNE seule lecture périodique
   rtcPollService(now);
