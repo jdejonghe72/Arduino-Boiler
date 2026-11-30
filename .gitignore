@@ -1,4 +1,4 @@
 .DS_Store
-Documentation/~$NOTES.docx
+Documentation/~$*.docx
 __pycache__/
 tests/build/
